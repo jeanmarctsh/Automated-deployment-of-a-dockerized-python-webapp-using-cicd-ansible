@@ -1,0 +1,4 @@
+
+---
+# ssh_key par environnement (ici: environnement dit staging)
+ansible_python_interpreter: /usr/bin/python3
