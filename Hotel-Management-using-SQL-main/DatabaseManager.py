@@ -3,40 +3,65 @@ import pandas as pd
 import os
 import time 
 
+
 def get_db_con():
+    db_config = {
+        "host": os.getenv("DB_HOST", "mysql"),
+        "port": int(os.getenv("DB_PORT", "3306")),
+        "user": os.getenv("DB_USER"),
+        "password": os.getenv("DB_PASSWORD"),
+        "database": os.getenv("DB_NAME"),
+        "connection_timeout": 10,
+    }
 
-    path_secret= os.getenv('DB_PASSWORD')
+    # Variables obligatoires (on liste toutes celles qui manquent)
+    missing_vars = [
+        name for name, value in {
+            "DB_USER": db_config["user"],
+            "DB_PASSWORD": db_config["password"],
+            "DB_NAME": db_config["database"],
+        }.items()
+        if not value
+    ]
+    if missing_vars:
+        raise ValueError(
+            f"Configuration MySQL incomplète : {', '.join(missing_vars)}"
+        )
 
-    try:
+    max_attempts = 10
+    retry_delay = 5
 
-        with open(path_secret, 'r') as f:
-            db_pwd = f.read().strip()
-    
-    except FileNotFoundError:
-
-         print("Erreur : Secret de l'application introuvable !")
-         return None
-
-    while True:
-
+    for attempt in range(1, max_attempts + 1):
         try:
+            connection = connector.connect(**db_config)
 
-            connection = connector.connect(
-            host=os.getenv('DB_HOST', 'mysql'),
-            user=os.getenv('DB_USER', 'jean'), 
-            password=db_pwd, 
-            database=os.getenv('DB_NAME', 'hoteldatabase')
-            )
-            print("connect as 'jean' ! ")
+            if connection.is_connected():
+                print("Connexion MySQL établie avec succès.")
+                return connection
 
-            return connection
-        
+            connection.close()
+
         except connector.Error as err:
-            print(f"⏳ Attente de MySQL ({err})...")
-            time.sleep(5)
+            # 1045 = accès refusé, 1049 = base inconnue : inutile de réessayer
+            if err.errno in (1045, 1049):
+                raise
+
+            print(
+                f"Tentative {attempt}/{max_attempts} : "
+                f"échec de connexion MySQL ({err})"
+            )
+
+        if attempt < max_attempts:
+            time.sleep(retry_delay)
+
+    raise ConnectionError(
+        f"Impossible de joindre MySQL après {max_attempts} tentatives."
+    )
+
 
 con = get_db_con()
 cur = con.cursor()
+
 
 
 def createTables():

@@ -1,13 +1,19 @@
 ---
 # defaults file for deploy_app && Variables modifiables
 deploy_app_port: 8501
+PHPMyadmin_URL: 127.0.0.1:8080
 deploy_app_name: streamlit
+app_servicename: "app"
 phpmyadmin_port: 3306
 working_path: "/opt/streamlit_app"
 registry_url: "https://index.docker.io/v1/"
 system_user_owner: "root"
 system_user_group: "{{system_user_owner}}"
 permission_mode: 0775
-image_name: "marco24561/my-app2"
-image_tag: 1.1
-app_build_path: "{{ playbook_dir }}/../.."
+permission_mode_key: 0600
+image_name: 
+image_tag: 
+project_root: "{{ role_path }}/../../.."
+app_domain: streamlitapp.cd
+nginx_cert_path: "/etc/nginx/certs"
+nginx_listening_port: "8443"

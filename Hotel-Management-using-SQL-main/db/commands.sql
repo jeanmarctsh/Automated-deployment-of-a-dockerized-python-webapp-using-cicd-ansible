@@ -1,4 +1,4 @@
-create database hoteldatabase;
+create database hotel;
 use hoteldatabase;
 
 /* Creating Tables */

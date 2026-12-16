@@ -1,0 +1,6 @@
+
+# application dependences
+streamlit 
+pillow 
+pandas 
+mysql-connector-python

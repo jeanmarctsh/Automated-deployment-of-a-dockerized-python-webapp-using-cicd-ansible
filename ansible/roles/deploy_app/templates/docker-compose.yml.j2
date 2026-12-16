@@ -1,71 +1,88 @@
 services:
-  
-  # APPLICATION
-  app_web:
 
-    image: ###### image chargé depuis le registry 
-    container_name: app_docker-compose
-    restart: unless-stopped
+# part 1 application
+  app:
+
+    image: # private repository
     ports:
-      - "{{ deploy_app_port }}:8501"
+      - "{{deploy_app_port}}:8501"
+    entrypoint:
+    container_name: streamlit_app
     networks:
-      - back
-    env_file:
+      - stream_network
+      - stream_proxy
+   env_file:
       - .env.app
-    depends_on:
-      mysql:
-        condition: service_healthy
-  
-
-  # BDD
-
-  mysql:
-    image: mysql:8.4
-    networks:
-      - back
-    container_name: mysql
+        
+   depends_on:
+     mysql:
+       condition: service_healthy
+       restart: true
     restart: unless-stopped
-    volumes:
-      - ./db/commands.sql:/docker-entrypoint-initdb.d/commands.sql:ro
-      - bdd_data:/var/lib/mysql
+  
+# part 2 mysql
+  mysql:
+  
+    image: mysql:9.3
+    container_name: mysql
+    networks: 
+      - stream_network
     env_file:
       - .env.db
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/commands.sql:/docker-entrypoint-initdb.d/commands.sql:ro
     healthcheck:
-       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u {{ MYSQL_USER }} -p{{ MYSQL_PASSWORD }}"]
-      interval: 30s
-      timeout: 30s
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--silent"]
+      interval: 5s
+      timeout: 5s
       retries: 5
       start_period: 30s
 
-    
+
+# part 3 phpmyadmin
   phpmyadmin:
     image: phpmyadmin:5.2.3
     container_name: phpmyadmin
-    ports: 
-      - "{{ phpmyadmin_port }}:80"
-    networks:
-      - back
     depends_on:
       mysql:
         condition: service_healthy
-        ## à refaire une fois connecté sur la vm linux pour faciliter une jonction commune
+       restart: true
+    restart: unless-stopped
     environment:
-      - PMA_ARBITRARY=1
-      - "PMA_HOST={{ DB_HOST }}"
-      - "PMA_USER={{ DB_USER }}"
-      - "PMA_PASSWORD={{ MYSQL_PASSWORD }}"
-      - "PMA_PORT={{ MYSQL_PORT }}"
+      PMA_HOST: mysql
+    ports:
+      - "{{PHPMyadmin_URL}}:80"
+    networks:
+    - stream_network
+    
+
+
+# part 4 nginx as reverse proxy
+
+  nginx:
+    image:
+    container_name: 
+    depends_on:
+      app:
+      condition: service_started
+    ports:
+      - "80:80"
+      - "{{nginx_listening_port}}}:443" 
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - stream_proxy
+    restart: unless-stopped
+
 
 volumes:
-  bdd_data:
+  mysql-data:
     driver: local
 
-
 networks:
-  back:
-    driver: bridge
-    #driver_opts:
-      #com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
   
-
-## le fichier devient dynamique maintenant(pour une bonne flexibilité)
+  stream_network
+    internal: true
+  stream_proxy
