@@ -11,8 +11,6 @@ system_user_owner: "root"
 system_user_group: "{{system_user_owner}}"
 permission_mode: 0775
 permission_mode_key: 0600
-image_name: 
-image_tag: 
 project_root: "{{ role_path }}/../../.."
 app_domain: streamlitapp.cd
 nginx_cert_path: "/etc/nginx/certs"
