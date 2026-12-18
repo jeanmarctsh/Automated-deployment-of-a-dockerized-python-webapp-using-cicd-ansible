@@ -1,16 +1,23 @@
+# login to docker private repository
+# reference
+# https://manpages.ubuntu.com/manpages/jammy/man1/buildah-login.1.html
+
+
 stages:
   - test
   - build
   - scan
-  - deploy
+  - publish
+
 
 variables:
-  IMAGE_NAME: "docker.io/${REGISTRY_USER}/app2"
+  IMAGE_NAME: "docker.io/${REGISTRY_USER}/streamlitapp"
   STORAGE_DRIVER: "vfs"
   BUILDAH_ISOLATION: "chroot"
   BUILDAH_FORMAT: "docker"
-  # Tag will be fetch automatically once create, even for a simple update(first thing to do once everything ok)
-  IMAGE_TAG: $CI_COMMIT_TAG
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  
+  
 
 # Environment and File Checking
 test_stage:
@@ -30,23 +37,20 @@ build_stage:
   stage: build 
   needs: ["test_stage"]
   # fixed image for more control during the whole process
-  image: quay.io/buildah/stable:v1.43.1-immutable
-  rules:
-    - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
-      when: on_success
-  
-  before_script:
-      # login to private registry
-    - buildah login -u "${REGISTRY_USER}" -p "${REGISTRY_TOKEN_HUB}" docker.io
+  image: quay.io/buildah/stable:v1.45.1-immutable
+
   script:
       # Create an image
     - buildah bud -t "${IMAGE_NAME}:${IMAGE_TAG}" .
-      # Pushing image to the private registry
-    - buildah push "${IMAGE_NAME}:${IMAGE_TAG}"
-      # list images 
-  after_script:
-    - buildah images
 
+  # list images 
+    - buildah images
+  # Export image before any next action
+
+    - buildah push "${IMAGE_NAME}:${IMAGE_TAG}" "docker-archive:image.tar:${IMAGE_NAME}:${IMAGE_TAG}"
+  artifacts:
+    paths: [image.tar]
+    expire_in: 2 hour
 
 # Scan the built image with Trivy
 scan_stage:
@@ -55,30 +59,32 @@ scan_stage:
   image: 
     name: aquasec/trivy:0.72.0          
     entrypoint: [""]  
-  
-  before_script:
-
-    - trivy image --format json --output image-scan-report.json "docker.io/${IMAGE_NAME}:${IMAGE_TAG}"
-
-    # login to private registry
-    - trivy registry login -u "${REGISTRY_USER}" -p "${REGISTRY_TOKEN_HUB}" docker.io
 
   script:
-    # Scan the built image with Trivy (Fails code 1 only on CRITICAL vulnerabilities)
-    - trivy image --exit-code 1 --severity CRITICAL "docker.io/${IMAGE_NAME}:${IMAGE_TAG}"
+
+    - trivy fs --scanners vuln --exit-code 1 --severity CRITICAL,HIGH .
+
+      # Scan the built image with Trivy (Fails code 1 only on CRITICAL,HIGH vulnerabilities)
+    - trivy image --exit-code 1 --severity CRITICAL,HIGH --input image.tar
+
+publish_stage:
+  stage: publish
+  needs: ["build_stage", "scan_stage"]
+  image: quay.io/buildah/stable:v1.45.1-immutable
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   
-  artifacts:
-    name:   "result-${IMAGE_TAG}"
-    when: always                        
-    paths:
-      - image-scan-report.json
-    expire_in: 1 week
+  script:
+
+     # login to private registry
+    - echo "${REGISTRY_TOKEN_HUB}" | buildah login -u "${REGISTRY_USER}" --password-stdin docker.io
+
+    # Pushing image to the private registry
+    - buildah pull "docker-archive:image.tar:${IMAGE_NAME}:${IMAGE_TAG}"
+    - buildah push "${IMAGE_NAME}:${IMAGE_TAG}"
+
+  
 
 
 
-# Steps required to pull image from private repository and deploy app on workers nodes with ansible
-deploy_stage:
-  stage: deploy
 
-
-## Work in progress
