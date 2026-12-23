@@ -1,4 +1,8 @@
 ---
+# Requiremnt
+# Docker install on client machine
+# IP ADDRESS
+
 # tasks file for deploy_app
 
 - name: update cache
@@ -16,37 +20,14 @@
     mode: "{{permission_mode}}"
 
 
-- name: create own image from Dickerfile content
-  community.docker.docker_image_build:
-    name: "{{image_name}}"
-    tag: "{{image_tag}}"
-    path: "{{app_build_path}}"
-    dockerfile: Dockerfile
-  delegate_to: localhost
-  run_once: true
-
-## Log into a Docker registry
-- name: Connection to private registry
-  community.docker.docker_login:
-    registry_url: "{{registry_url}}"
-    username: "{{ lookup('ansible.builtin.env', 'REGISTRY_USER') }}"
-    password: "{{ lookup('ansible.builtin.env', 'REGISTRY_TOKEN_HUB') }}"
-  no_log: true
-
-- name: push image created to private repository
-  community.docker.docker_image_push:
-    name: "{{image_name}}"
-    tag: "{{image_tag}}"
-  delegate_to: localhost
-
-
-
 - name: Generate docker-compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2
     dest: "{{ working_path }}/docker-compose.yml"
     owner: "{{ user_owner }}"
     group: "{{ user_group }}"
+    mode: "{{application_permission_mode}}"
+
 
 - name: set up templates .env.app
   ansible.builtin.template:
@@ -54,8 +35,7 @@
     dest: "{{ working_path }}/.env.app"  ## still in progress
     owner: "{{ user_owner }}"
     group: "{{ user_group }}"
-    mode: '0600'
-
+    mode: "{{application_permission_mode}}"
 
 - name: set up templates .env.db
   ansible.builtin.template:
@@ -63,7 +43,42 @@
     dest: "{{ working_path }}/.env.db"  ## still in progress
     owner: "{{ user_owner }}"
     group: "{{ user_group }}"
-    mode: '0600'
+    mode: "{{application_permission_mode}}"
+
+- name: set up template .nginx.conf
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{working_path}}/nginx.conf"
+    owner: "{{ user_owner }}"
+    group: "{{ user_group }}"
+    mode: "{{application_permission_mode}}"
+
+## Log into a Docker private registry
+- name: Connection to private registry
+  community.docker.docker_login:
+    registry_url: "{{registry_url}}"
+    username: "{{ lookup('ansible.builtin.env', 'REGISTRY_USER') }}"
+    password: "{{ lookup('ansible.builtin.env', 'REGISTRY_TOKEN_HUB') }}"
+  no_log: true
+
+
+- name: pull image from private repository
+  community.docker.docker_image_pull:
+    name: "{{full_image_name}}"
+    pull: no_present
+    platform: amd64 # depending on my architecture (uname -a | cat /etc/os-release)
+
+
+- name: Log out of private registry
+  community.docker.docker_login:
+    registry_url: "{{registry_url}}"
+    username: "{{ lookup('ansible.builtin.env', 'REGISTRY_USER') }}"
+    state: absent
+
+
+
+
+
 
 
   
