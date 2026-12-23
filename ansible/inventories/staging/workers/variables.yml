@@ -1,6 +1,6 @@
 ---
-
-DB_NAME: "hotel"
+MYSQL_DATABASE: "hotel"
+DB_NAME: "{{MYSQL_DATABASE}}"
 DB_HOST: "mysql"
 DB_PORT: 3306
 DB_USER: "{{MYSQL_USER}}"
