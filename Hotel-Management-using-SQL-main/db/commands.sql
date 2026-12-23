@@ -1,5 +1,5 @@
-create database hotel;
-use hoteldatabase;
+CREATE DATABASE IF NOT EXISTS hotel;
+USE hotel;
 
 /* Creating Tables */
 create table if not exists customerdetails(cid int primary key,aadhar char(20), cname char(50), cage int, phone char(20), caddress char(100), finalprice float, checkin date,checkout date);
