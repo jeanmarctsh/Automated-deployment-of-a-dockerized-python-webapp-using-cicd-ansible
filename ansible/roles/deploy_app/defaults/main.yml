@@ -10,6 +10,7 @@ registry_url: "https://index.docker.io/v1/"
 system_user_owner: "root"
 system_user_group: "{{system_user_owner}}"
 permission_mode: 0775
+certs_permission_mode: 0700
 application_permission_mode: 0644
 permission_mode_key: 0600
 project_root: "{{ role_path }}/../../.."
