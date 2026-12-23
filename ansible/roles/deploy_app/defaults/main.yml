@@ -1,7 +1,7 @@
 ---
 # defaults file for deploy_app && Variables modifiables
 deploy_app_port: 8501
-PHPMyadmin_URL: 127.0.0.1:8080
+PHPMyadmin_URL: 8080
 deploy_app_name: streamlit
 app_servicename: "app"
 phpmyadmin_port: 3306
