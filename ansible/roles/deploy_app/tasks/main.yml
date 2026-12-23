@@ -19,6 +19,14 @@
     group: "{{ user_group }}"
     mode: "{{permission_mode}}"
 
+- name: create certs directory
+  ansible.builtin.file:
+    path: "{{ working_path }}/certs"
+    state: directory
+    owner: "{{ user_owner }}"
+    group: "{{ user_group }}"
+    mode: "{{certs_permission_mode}}"
+
 
 - name: Generate docker-compose file
   ansible.builtin.template:
@@ -65,7 +73,7 @@
 - name: pull image from private repository
   community.docker.docker_image_pull:
     name: "{{full_image_name}}"
-    pull: no_present
+    pull: not_present
     platform: amd64 # depending on my architecture (uname -a | cat /etc/os-release)
 
 
