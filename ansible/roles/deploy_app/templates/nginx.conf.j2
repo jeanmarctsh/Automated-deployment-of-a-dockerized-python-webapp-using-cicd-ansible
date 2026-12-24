@@ -6,7 +6,7 @@ server {
 
 server {
     listen {{nginx_listening_port}} ssl;
-    server_name {{app_domain}};
+    server_name {{app_domain}} {{ ansible_default_ipv4.address }} _;
 
     ssl_certificate     {{nginx_cert_path}}/à créer;
     ssl_certificate_key {{nginx_cert_path}}/à créer;
