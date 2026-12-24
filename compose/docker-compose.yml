@@ -1,0 +1,65 @@
+services:
+
+# part 1 application
+  app:
+
+    image: # private repository
+    ports:
+      - "${deploy_app_port}:8501"
+    entrypoint:
+    container_name: streamlit_app
+    networks:
+      - stream_network
+    env_file:
+      - .env.app
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+        restart: true
+    restart: unless-stopped
+
+# part 2
+  mysql:
+  
+    image: mysql:9.3
+    container_name: mysql
+    networks: 
+      - stream_network
+    env_file:
+      - .env.db
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/commands.sql:/docker-entrypoint-initdb.d/commands.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+# part 3
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.3
+    container_name: phpmyadmin
+    depends_on:
+      mysql:
+        condition: service_healthy
+        restart: true
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+    ports:
+      - "${PHPMyadmin_PORT_ACCESS}:80"
+    networks:
+    - stream_network
+
+
+volumes:
+  mysql-data:
+    driver: local
+
+networks:
+  stream_network:
+    internal: true
