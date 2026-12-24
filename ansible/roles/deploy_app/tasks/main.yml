@@ -19,14 +19,16 @@
     group: "{{ user_group }}"
     mode: "{{permission_mode}}"
 
-- name: create certs directory
+- name: Create nginx and certs directories on target
   ansible.builtin.file:
-    path: "{{ working_path }}/certs"
+    path: "{{ item.path }}"
     state: directory
     owner: "{{ user_owner }}"
     group: "{{ user_group }}"
-    mode: "{{certs_permission_mode}}"
-
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ working_path }}/nginx",       mode: "{{ permission_mode }}" }
+    - { path: "{{ working_path }}/nginx/certs", mode: "{{ certs_permission_mode }}" }
 
 - name: Generate docker-compose file
   ansible.builtin.template:
@@ -82,6 +84,13 @@
     registry_url: "{{registry_url}}"
     username: "{{ lookup('ansible.builtin.env', 'REGISTRY_USER') }}"
     state: absent
+
+- name: Start application stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ working_path }}"
+    state: present
+    pull: never
+    remove_orphans: true
 
 
 
